@@ -1,0 +1,708 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>FFHX ZZ – Thumbnail</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Rajdhani:wght@700&family=Orbitron:wght@900&display=swap');
+
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  html, body {
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+  }
+  body {
+    background: #000;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    min-height: 100vh;
+    font-family: 'Rajdhani', sans-serif;
+  }
+
+  /* ── CANVAS ─────────────────────────────── */
+  .thumb {
+    position: relative;
+    width: 1280px;
+    height: 720px;
+    overflow: hidden;
+    background: #050510;
+    cursor: default;
+    transform-origin: center center;
+    flex-shrink: 0;
+  }
+
+  /* ── BACKGROUND MAP ─────────────────────── */
+  .bg-grid {
+    position: absolute; inset: 0;
+    background-image:
+      linear-gradient(rgba(80,0,160,.18) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(80,0,160,.18) 1px, transparent 1px);
+    background-size: 60px 60px;
+    animation: gridDrift 12s linear infinite;
+  }
+  @keyframes gridDrift {
+    from { background-position: 0 0; }
+    to   { background-position: 60px 60px; }
+  }
+
+  .bg-fog {
+    position: absolute; inset: 0;
+    background: radial-gradient(ellipse 70% 70% at 50% 40%, rgba(90,0,180,.32) 0%, transparent 70%),
+                radial-gradient(ellipse 40% 40% at 80% 70%, rgba(180,0,60,.22) 0%, transparent 60%),
+                radial-gradient(ellipse 30% 50% at 10% 80%, rgba(0,160,255,.10) 0%, transparent 60%);
+  }
+
+  /* ── PARTICLES ──────────────────────────── */
+  .particles { position: absolute; inset: 0; pointer-events: none; }
+  .p {
+    position: absolute;
+    border-radius: 50%;
+    animation: floatUp linear infinite;
+  }
+  @keyframes floatUp {
+    0%   { transform: translateY(0) scale(1); opacity: .8; }
+    100% { transform: translateY(-720px) scale(.2); opacity: 0; }
+  }
+
+  /* ── BUILDING SILHOUETTES ───────────────── */
+  .buildings {
+    position: absolute;
+    bottom: 0; left: 0; right: 0;
+    height: 380px;
+    pointer-events: none;
+  }
+  .b {
+    position: absolute;
+    bottom: 0;
+    background: rgba(8,0,25,.92);
+    border-top: 1px solid rgba(120,0,255,.25);
+  }
+  /* windows */
+  .b::after {
+    content: '';
+    position: absolute; inset: 6px;
+    background-image: repeating-linear-gradient(
+      to right,
+      transparent 0, transparent 4px,
+      rgba(255,200,50,.07) 4px, rgba(255,200,50,.07) 8px
+    ),
+    repeating-linear-gradient(
+      to bottom,
+      transparent 0, transparent 10px,
+      rgba(255,200,50,.07) 10px, rgba(255,200,50,.07) 14px
+    );
+  }
+
+  /* ── WALL / FLOOR ───────────────────────── */
+  .floor {
+    position: absolute;
+    bottom: 0; left: 0; right: 0; height: 90px;
+    background: linear-gradient(to top, rgba(20,0,50,.9), transparent);
+    border-top: 1px solid rgba(160,0,255,.3);
+  }
+
+  /* ── ESP ENEMIES ────────────────────────── */
+  .esp-wrap {
+    position: absolute;
+    pointer-events: none;
+  }
+  .esp-box {
+    position: absolute;
+    border: 2px solid;
+    border-radius: 3px;
+    animation: espPulse 1.6s ease-in-out infinite;
+  }
+  .esp-box.red  { border-color: #ff2255; box-shadow: 0 0 8px #ff2255, inset 0 0 8px rgba(255,34,85,.12); }
+  .esp-box.purp { border-color: #c020ff; box-shadow: 0 0 8px #c020ff, inset 0 0 8px rgba(192,32,255,.12); }
+  @keyframes espPulse {
+    0%,100% { opacity: 1; }
+    50%      { opacity: .55; }
+  }
+  .esp-label {
+    position: absolute;
+    top: -18px; left: 0;
+    font-family: 'Orbitron', monospace;
+    font-size: 9px;
+    letter-spacing: 1px;
+    white-space: nowrap;
+    animation: espPulse 1.6s ease-in-out infinite;
+  }
+  .esp-label.red  { color: #ff2255; text-shadow: 0 0 6px #ff2255; }
+  .esp-label.purp { color: #c020ff; text-shadow: 0 0 6px #c020ff; }
+  .esp-hp {
+    position: absolute;
+    left: -10px; top: 0; bottom: 0;
+    width: 4px;
+    background: rgba(255,255,255,.1);
+    border-radius: 2px;
+    overflow: hidden;
+  }
+  .esp-hp::after {
+    content: '';
+    position: absolute;
+    bottom: 0; left: 0; right: 0;
+    background: #ff2255;
+    animation: espPulse 1.6s ease-in-out infinite;
+  }
+
+  /* scan line through enemy */
+  .esp-scan {
+    position: absolute;
+    left: -2px; right: -2px;
+    height: 2px;
+    background: rgba(255,60,100,.7);
+    box-shadow: 0 0 8px #ff2255;
+    animation: scan 2s linear infinite;
+  }
+  @keyframes scan {
+    0%   { top: 0%; opacity: 1; }
+    90%  { top: 100%; opacity: 1; }
+    100% { top: 100%; opacity: 0; }
+  }
+
+  /* corner brackets */
+  .esp-box::before {
+    content: '';
+    position: absolute;
+    inset: -2px;
+    border: 1px solid rgba(255,255,255,.15);
+    border-radius: 3px;
+  }
+
+  /* "through wall" tint overlay */
+  .wall-tint {
+    position: absolute;
+    inset: 0;
+    background: repeating-linear-gradient(
+      0deg,
+      transparent,
+      transparent 3px,
+      rgba(0,0,0,.15) 3px,
+      rgba(0,0,0,.15) 4px
+    );
+    border-radius: 2px;
+    pointer-events: none;
+  }
+
+  /* ── MAIN CHARACTER ─────────────────────── */
+  .char {
+    position: absolute;
+    bottom: 60px;
+    left: 200px;
+    width: 340px;
+    height: 540px;
+    pointer-events: none;
+  }
+
+  /* Body silhouette */
+  .char-body {
+    position: absolute;
+    bottom: 0; left: 50%;
+    transform: translateX(-50%);
+    width: 200px; height: 420px;
+    background: linear-gradient(160deg, #1a0030 0%, #0d001a 60%, #050010 100%);
+    border-radius: 12px 12px 6px 6px;
+    box-shadow: 0 0 40px rgba(120,0,255,.4), 0 0 80px rgba(120,0,255,.15);
+    animation: charFloat 4s ease-in-out infinite;
+  }
+  @keyframes charFloat {
+    0%,100% { transform: translateX(-50%) translateY(0); }
+    50%      { transform: translateX(-50%) translateY(-8px); }
+  }
+  /* cloak detail */
+  .char-body::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: repeating-linear-gradient(
+      170deg,
+      transparent 0%, transparent 48%,
+      rgba(150,0,255,.06) 49%, rgba(150,0,255,.06) 51%,
+      transparent 52%
+    );
+    border-radius: inherit;
+  }
+  /* robe bottom */
+  .char-body::after {
+    content: '';
+    position: absolute;
+    bottom: -20px; left: -20px; right: -20px;
+    height: 60px;
+    background: linear-gradient(to bottom, #0d001a, transparent);
+    clip-path: polygon(0 0, 100% 0, 90% 100%, 10% 100%);
+  }
+
+  /* Head */
+  .char-head {
+    position: absolute;
+    top: 0; left: 50%;
+    transform: translateX(-50%);
+    width: 110px; height: 120px;
+    animation: charFloat 4s ease-in-out infinite;
+  }
+  .head-base {
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(150deg, #2a0040, #10001e);
+    border-radius: 50% 50% 45% 45%;
+    box-shadow: 0 0 20px rgba(100,0,200,.5);
+  }
+  /* hair */
+  .hair {
+    position: absolute;
+    top: -10px; left: -8px; right: -8px;
+    height: 60px;
+    background: #0a0010;
+    border-radius: 50% 50% 30% 30%;
+    box-shadow: 0 -4px 12px rgba(0,0,0,.8);
+  }
+  /* mask – partial broken */
+  .mask {
+    position: absolute;
+    bottom: 5px; left: 10px; right: 10px;
+    height: 70px;
+    background: linear-gradient(130deg, #1c0030 0%, #0a0018 100%);
+    border-radius: 40% 40% 45% 45%;
+    box-shadow: inset 0 2px 6px rgba(255,255,255,.05), 0 0 10px rgba(80,0,160,.4);
+  }
+  /* crack on mask */
+  .mask-crack {
+    position: absolute;
+    top: 8px; right: 28px;
+    width: 2px; height: 50px;
+    background: linear-gradient(to bottom, rgba(255,80,80,.0), rgba(255,80,80,.6) 40%, rgba(255,80,80,.0));
+    transform: rotate(12deg);
+    filter: blur(.5px);
+  }
+  .mask-crack::after {
+    content: '';
+    position: absolute;
+    top: 20px; left: 1px;
+    width: 1px; height: 22px;
+    background: rgba(255,80,80,.5);
+    transform: rotate(-35deg);
+    transform-origin: top;
+  }
+  /* Sharingan eye (visible through crack) */
+  .eye {
+    position: absolute;
+    top: 14px; right: 22px;
+    width: 22px; height: 22px;
+    border-radius: 50%;
+    background: radial-gradient(circle at 50% 50%, #ff0000 0%, #8b0000 55%, #000 100%);
+    box-shadow: 0 0 12px #ff0000, 0 0 24px rgba(255,0,0,.5), 0 0 4px #ff6060;
+    animation: eyeGlow 2s ease-in-out infinite;
+    z-index: 5;
+  }
+  @keyframes eyeGlow {
+    0%,100% { box-shadow: 0 0 12px #ff0000, 0 0 24px rgba(255,0,0,.5); }
+    50%      { box-shadow: 0 0 20px #ff2020, 0 0 45px rgba(255,0,0,.7), 0 0 6px #ff9090; }
+  }
+  /* tomoe */
+  .eye::after {
+    content: '';
+    position: absolute;
+    inset: 4px;
+    border-radius: 50%;
+    border: 1.5px solid rgba(0,0,0,.8);
+    background: transparent;
+    box-shadow: inset 0 0 4px rgba(200,0,0,.5);
+  }
+
+  /* Arms */
+  .char-arm {
+    position: absolute;
+    bottom: 100px;
+    width: 50px; height: 200px;
+    background: linear-gradient(160deg, #1a0030, #0d001a);
+    border-radius: 12px;
+    animation: charFloat 4s ease-in-out infinite;
+  }
+  .char-arm.left  { left: 22px; transform: rotate(-15deg); transform-origin: top; }
+  .char-arm.right { right: 22px; transform: rotate(15deg); transform-origin: top; }
+
+  /* Gun */
+  .gun {
+    position: absolute;
+    bottom: 90px; right: -40px;
+    width: 140px; height: 50px;
+    background: linear-gradient(90deg, #111 0%, #1a0030 50%, #0d001a 100%);
+    border-radius: 4px 12px 6px 4px;
+    box-shadow: 0 0 14px rgba(200,0,255,.35);
+    animation: charFloat 4s ease-in-out infinite;
+    z-index: 10;
+  }
+  .gun::before {
+    content: '';
+    position: absolute;
+    left: -30px; top: 10px;
+    width: 40px; height: 8px;
+    background: #0a0015;
+    border-radius: 4px;
+    box-shadow: 0 0 8px rgba(150,0,255,.3);
+  }
+  /* scope */
+  .gun::after {
+    content: '';
+    position: absolute;
+    top: -12px; left: 20px;
+    width: 50px; height: 10px;
+    background: linear-gradient(90deg, #0d001a, #1c003a);
+    border-radius: 5px;
+    box-shadow: 0 0 6px rgba(200,0,255,.3);
+  }
+  /* muzzle glow */
+  .muzzle {
+    position: absolute;
+    right: -8px; top: 50%;
+    transform: translateY(-50%);
+    width: 14px; height: 14px;
+    border-radius: 50%;
+    background: radial-gradient(circle, #c020ff, transparent 70%);
+    box-shadow: 0 0 16px #c020ff;
+    animation: muzzlePulse 0.3s ease-in-out infinite alternate;
+  }
+  @keyframes muzzlePulse {
+    from { opacity: .4; transform: translateY(-50%) scale(.8); }
+    to   { opacity: 1; transform: translateY(-50%) scale(1.3); }
+  }
+
+  /* ── GROUND SHADOW ──────────────────────── */
+  .char-shadow {
+    position: absolute;
+    bottom: 52px; left: 50%;
+    transform: translateX(-50%);
+    width: 180px; height: 20px;
+    background: radial-gradient(ellipse, rgba(100,0,200,.4) 0%, transparent 70%);
+  }
+
+  /* ── TITLE TEXT ─────────────────────────── */
+  .title-wrap {
+    position: absolute;
+    top: 30px; left: 0; right: 0;
+    display: flex;
+    justify-content: center;
+    align-items: flex-start;
+    pointer-events: none;
+  }
+  .title {
+    font-family: 'Orbitron', monospace;
+    font-size: 148px;
+    font-weight: 900;
+    letter-spacing: 12px;
+    line-height: 1;
+    color: #fff;
+    text-shadow:
+      0 0 10px #fff,
+      0 0 30px #ff00ff,
+      0 0 60px #c020ff,
+      0 0 100px rgba(200,0,255,.5);
+    position: relative;
+    animation: glitchTitle 4s steps(1) infinite;
+    -webkit-text-stroke: 1px rgba(255,255,255,.5);
+  }
+  @keyframes glitchTitle {
+    0%,92%,100% { text-shadow: 0 0 10px #fff, 0 0 30px #ff00ff, 0 0 60px #c020ff, 0 0 100px rgba(200,0,255,.5); transform: none; }
+    93%  { transform: skewX(4deg) translateX(-4px); text-shadow: 4px 0 #ff0050, -4px 0 #00ffff, 0 0 30px #c020ff; }
+    94%  { transform: skewX(-3deg) translateX(4px); text-shadow: -4px 0 #ff0050, 4px 0 #00ffff, 0 0 30px #c020ff; }
+    95%  { transform: none; }
+    96%  { transform: translateX(-6px); text-shadow: 6px 0 #ff0050, -6px 0 #00ffff; }
+    97%  { transform: translateX(0); }
+  }
+  /* glitch layers */
+  .title::before, .title::after {
+    content: attr(data-text);
+    position: absolute;
+    inset: 0;
+    font: inherit;
+    -webkit-text-stroke: inherit;
+  }
+  .title::before {
+    color: #ff0050;
+    clip-path: polygon(0 30%, 100% 30%, 100% 50%, 0 50%);
+    animation: glitchSlice1 4s steps(1) infinite;
+  }
+  .title::after {
+    color: #00ffff;
+    clip-path: polygon(0 60%, 100% 60%, 100% 80%, 0 80%);
+    animation: glitchSlice2 4s steps(1) infinite;
+  }
+  @keyframes glitchSlice1 {
+    0%,92%,100% { transform: none; opacity: 0; }
+    93%  { transform: translateX(6px); opacity: .8; }
+    94%  { transform: translateX(-3px); opacity: .5; }
+    95%  { opacity: 0; }
+  }
+  @keyframes glitchSlice2 {
+    0%,93%,100% { transform: none; opacity: 0; }
+    94%  { transform: translateX(-5px); opacity: .8; }
+    95%  { transform: translateX(4px); opacity: .4; }
+    96%  { opacity: 0; }
+  }
+
+  /* NEON underline */
+  .title-line {
+    position: absolute;
+    bottom: -12px; left: 50%;
+    transform: translateX(-50%);
+    width: 80%;
+    height: 3px;
+    background: linear-gradient(90deg, transparent, #c020ff, #ff00ff, #c020ff, transparent);
+    box-shadow: 0 0 12px #ff00ff;
+    animation: lineFlicker 3s ease-in-out infinite;
+  }
+  @keyframes lineFlicker {
+    0%,100% { opacity: 1; }
+    50%      { opacity: .6; }
+    52%      { opacity: 1; }
+    54%      { opacity: .4; }
+    56%      { opacity: 1; }
+  }
+
+  /* ── HUD CORNER ─────────────────────────── */
+  .hud {
+    position: absolute;
+    font-family: 'Orbitron', monospace;
+    font-size: 11px;
+    letter-spacing: 2px;
+    color: rgba(200,0,255,.8);
+    text-shadow: 0 0 8px #c020ff;
+    animation: hudBlink 2.4s ease-in-out infinite;
+  }
+  @keyframes hudBlink {
+    0%,100% { opacity: 1; }
+    50%      { opacity: .6; }
+  }
+  .hud.tl { top: 18px; left: 22px; }
+  .hud.tr { top: 18px; right: 22px; text-align: right; }
+  .hud.bl { bottom: 18px; left: 22px; }
+  .hud.br { bottom: 18px; right: 22px; text-align: right; }
+
+  /* ── SCANLINES OVERLAY ──────────────────── */
+  .scanlines {
+    position: absolute; inset: 0;
+    background: repeating-linear-gradient(
+      to bottom,
+      transparent 0px, transparent 2px,
+      rgba(0,0,0,.08) 2px, rgba(0,0,0,.08) 4px
+    );
+    pointer-events: none;
+    z-index: 20;
+  }
+  /* vignette */
+  .vignette {
+    position: absolute; inset: 0;
+    background: radial-gradient(ellipse at center, transparent 50%, rgba(0,0,0,.75) 100%);
+    pointer-events: none;
+    z-index: 21;
+  }
+
+  /* ── RED EYE GLOW (ambient) ─────────────── */
+  .eye-ambient {
+    position: absolute;
+    top: 88px; left: 306px;
+    width: 80px; height: 80px;
+    border-radius: 50%;
+    background: radial-gradient(circle, rgba(255,0,0,.35) 0%, transparent 70%);
+    animation: eyeGlow 2s ease-in-out infinite;
+    pointer-events: none;
+  }
+
+  /* ── ENERGY RINGS ───────────────────────── */
+  .ring {
+    position: absolute;
+    border-radius: 50%;
+    border: 1px solid;
+    animation: ringExpand 3s ease-out infinite;
+    pointer-events: none;
+  }
+  @keyframes ringExpand {
+    0%   { transform: scale(.5); opacity: .8; }
+    100% { transform: scale(3);  opacity: 0; }
+  }
+
+
+</style>
+</head>
+<body>
+<div class="thumb" id="thumb">
+
+  <!-- Background -->
+  <div class="bg-grid"></div>
+  <div class="bg-fog"></div>
+
+  <!-- Buildings -->
+  <div class="buildings" id="buildings"></div>
+
+  <!-- Particles -->
+  <div class="particles" id="particles"></div>
+
+  <!-- Floor -->
+  <div class="floor"></div>
+
+  <!-- ── ESP ENEMIES ── -->
+  <div class="esp-wrap">
+
+    <!-- Enemy 1 – far left through wall -->
+    <div style="position:absolute; left:30px; top:200px;">
+      <div class="esp-box red" style="width:70px;height:130px;">
+        <div class="wall-tint"></div>
+        <div class="esp-scan"></div>
+        <div class="esp-label red">ENEMY · 38m</div>
+        <div class="esp-hp" style="height:80px;top:25px;"><div style="position:absolute;bottom:0;left:0;right:0;height:45%;background:#ff2255;border-radius:2px;"></div></div>
+      </div>
+    </div>
+
+    <!-- Enemy 2 – mid left -->
+    <div style="position:absolute; left:160px; top:230px;">
+      <div class="esp-box purp" style="width:60px;height:120px;">
+        <div class="wall-tint"></div>
+        <div class="esp-scan" style="animation-delay:.8s"></div>
+        <div class="esp-label purp">ENEMY · 22m</div>
+        <div class="esp-hp" style="height:70px;top:25px;"><div style="position:absolute;bottom:0;left:0;right:0;height:25%;background:#c020ff;border-radius:2px;"></div></div>
+      </div>
+    </div>
+
+    <!-- Enemy 3 – right side far -->
+    <div style="position:absolute; right:50px; top:160px;">
+      <div class="esp-box red" style="width:65px;height:125px;">
+        <div class="wall-tint"></div>
+        <div class="esp-scan" style="animation-delay:1.2s"></div>
+        <div class="esp-label red" style="right:0;left:auto;">ENEMY · 55m</div>
+        <div class="esp-hp" style="height:75px;top:25px;"><div style="position:absolute;bottom:0;left:0;right:0;height:70%;background:#ff2255;border-radius:2px;"></div></div>
+      </div>
+    </div>
+
+    <!-- Enemy 4 – right mid -->
+    <div style="position:absolute; right:200px; top:210px;">
+      <div class="esp-box purp" style="width:55px;height:110px;">
+        <div class="wall-tint"></div>
+        <div class="esp-scan" style="animation-delay:.4s"></div>
+        <div class="esp-label purp" style="right:0;left:auto;">ENEMY · 30m</div>
+        <div class="esp-hp" style="height:65px;top:22px;"><div style="position:absolute;bottom:0;left:0;right:0;height:55%;background:#c020ff;border-radius:2px;"></div></div>
+      </div>
+    </div>
+
+    <!-- Enemy 5 – far right small -->
+    <div style="position:absolute; right:380px; top:280px;">
+      <div class="esp-box red" style="width:45px;height:90px; opacity:.7;">
+        <div class="wall-tint"></div>
+        <div class="esp-scan" style="animation-delay:1.8s"></div>
+        <div class="esp-label red">ENEMY · 18m</div>
+        <div class="esp-hp" style="height:55px;top:18px;"><div style="position:absolute;bottom:0;left:0;right:0;height:90%;background:#ff2255;border-radius:2px;"></div></div>
+      </div>
+    </div>
+
+  </div><!-- /esp-wrap -->
+
+  <!-- Energy rings -->
+  <div class="ring" style="left:360px;top:340px;width:60px;height:60px;border-color:rgba(200,0,255,.5);animation-delay:0s;"></div>
+  <div class="ring" style="left:360px;top:340px;width:60px;height:60px;border-color:rgba(200,0,255,.4);animation-delay:1s;"></div>
+  <div class="ring" style="left:360px;top:340px;width:60px;height:60px;border-color:rgba(255,0,80,.4);animation-delay:2s;"></div>
+
+  <!-- ── CHARACTER ── -->
+  <div class="char">
+    <div class="char-shadow"></div>
+    <!-- Arms -->
+    <div class="char-arm left"></div>
+    <div class="char-arm right"></div>
+    <!-- Body -->
+    <div class="char-body">
+      <!-- Gun attached to right arm -->
+      <div class="gun"><div class="muzzle"></div></div>
+    </div>
+    <!-- Head -->
+    <div class="char-head">
+      <div class="head-base">
+        <div class="hair"></div>
+        <div class="mask">
+          <div class="mask-crack"></div>
+          <div class="eye"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Eye ambient glow -->
+  <div class="eye-ambient"></div>
+
+  <!-- ── TITLE ── -->
+  <div class="title-wrap">
+    <div style="position:relative; display:inline-block;">
+      <div class="title" data-text="FFHX ZZ">FFHX ZZ</div>
+      <div class="title-line"></div>
+    </div>
+  </div>
+
+  <!-- ── HUD ── -->
+  <div class="hud tl">ESP v2.4 · ACTIVE<br>TARGETS: 5 LOCKED</div>
+  <div class="hud tr">AIMBOT · ON<br>FOV: 180°</div>
+  <div class="hud bl">COILEDTOM HUB<br>BUILD 2025</div>
+  <div class="hud br">WINDUI v2<br>EXECUTOR: READY</div>
+
+  <!-- Overlays -->
+  <div class="scanlines"></div>
+  <div class="vignette"></div>
+
+</div>
+
+<script>
+  // ── Particles
+  const pc = document.getElementById('particles');
+  const colors = ['#c020ff','#ff2255','#ff00ff','#a000ff','#8040ff'];
+  for (let i = 0; i < 55; i++) {
+    const p = document.createElement('div');
+    p.className = 'p';
+    const size = Math.random() * 3 + 1;
+    p.style.cssText = `
+      width:${size}px; height:${size}px;
+      left:${Math.random()*100}%;
+      bottom:${Math.random()*100}%;
+      background:${colors[Math.floor(Math.random()*colors.length)]};
+      box-shadow:0 0 ${size*3}px ${colors[Math.floor(Math.random()*colors.length)]};
+      animation-duration:${4+Math.random()*8}s;
+      animation-delay:${Math.random()*8}s;
+    `;
+    pc.appendChild(p);
+  }
+
+  // ── Buildings
+  const bg = document.getElementById('buildings');
+  const bldgs = [
+    {left:0,   width:140, height:200},
+    {left:120, width:80,  height:260},
+    {left:180, width:110, height:180},
+    {left:260, width:60,  height:300},
+    {left:800, width:120, height:240},
+    {left:890, width:90,  height:200},
+    {left:960, width:140, height:280},
+    {left:1080,width:80,  height:220},
+    {left:1130,width:110, height:190},
+    {left:1210,width:70,  height:260},
+  ];
+  bldgs.forEach(b => {
+    const el = document.createElement('div');
+    el.className = 'b';
+    el.style.cssText = `left:${b.left}px;width:${b.width}px;height:${b.height}px;`;
+    bg.appendChild(el);
+  });
+
+  // ── Responsive scale
+  function scaleThumb() {
+    const t = document.getElementById('thumb');
+    const vw = window.innerWidth;
+    const vh = window.innerHeight;
+    const scaleX = vw / 1280;
+    const scaleY = vh / 720;
+    const s = Math.min(scaleX, scaleY, 1);
+    t.style.transform = `scale(${s})`;
+  }
+  scaleThumb();
+  window.addEventListener('resize', scaleThumb);
+</script>
+</body>
+</html>
